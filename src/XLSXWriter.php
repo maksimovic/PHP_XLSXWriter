@@ -33,6 +33,9 @@ class XLSXWriter
     /** @var int */
     protected $tabRatio = 600;
 
+    /** @var bool */
+    protected $formulasEnabled = true;
+
     public function __construct()
     {
         defined('ENT_XML1') or define('ENT_XML1',16);//for php 5.3, avoid fatal error
@@ -50,6 +53,15 @@ class XLSXWriter
     public function setDescription($description='') { $this->description=$description; }
     public function setTempDir($tempdir='') { $this->tempdir=$tempdir; }
     public function setRightToLeft($isRightToLeft=false){ $this->isRightToLeft=$isRightToLeft; }
+
+    /**
+     * @param bool $enabled When false, a value starting with "=" is written as text instead of a formula.
+     *                      Default: true
+     */
+    public function setFormulasEnabled($enabled = true)
+    {
+        $this->formulasEnabled = (bool) $enabled;
+    }
 
     public function __destruct()
     {
@@ -409,7 +421,11 @@ class XLSXWriter
         if (!is_scalar($value) || $value==='') { //objects, array, empty
             $file->write('<c r="'.$cell_name.'" s="'.$cell_style_idx.'"/>');
         } elseif (is_string($value) && $value[0]=='='){
-            $file->write('<c r="'.$cell_name.'" s="'.$cell_style_idx.'" t="s"><f>'.self::xmlspecialchars(self::addImageFunctionPrefix(ltrim($value, '='))).'</f></c>');
+            if ($this->formulasEnabled) {
+                $file->write('<c r="'.$cell_name.'" s="'.$cell_style_idx.'" t="s"><f>'.self::xmlspecialchars(self::addImageFunctionPrefix(ltrim($value, '='))).'</f></c>');
+            } else { //text in every column type, a number or date cell cannot hold it
+                $file->write('<c r="'.$cell_name.'" s="'.$cell_style_idx.'" t="inlineStr"><is><t>'.self::xmlspecialchars($value).'</t></is></c>');
+            }
         } elseif ($num_format_type=='n_date') {
             $file->write('<c r="'.$cell_name.'" s="'.$cell_style_idx.'" t="n"><v>'.intval(self::convert_date_time($value)).'</v></c>');
         } elseif ($num_format_type=='n_datetime') {
